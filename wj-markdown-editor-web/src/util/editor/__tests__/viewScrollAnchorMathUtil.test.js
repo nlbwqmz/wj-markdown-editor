@@ -90,8 +90,14 @@ function createPreviewElement({
   lineEnd,
   actualTop,
   height,
+  tagName = 'div',
+  open,
+  parentElement = null,
 }) {
   return {
+    tagName,
+    open,
+    parentElement,
     dataset: {
       lineStart: String(lineStart),
       lineEnd: String(lineEnd),
@@ -150,6 +156,89 @@ test('capturePreviewLineAnchor 能记录行范围与元素内偏移比例', () =
     lineEnd: 7,
     elementOffsetRatio: 0.02,
   })
+})
+
+test('capturePreviewLineAnchor 遇到折叠 details 内部元素时应回退到 details 容器', () => {
+  const container = createPreviewContainer()
+  const detailsElement = createPreviewElement({
+    container,
+    lineStart: 3,
+    lineEnd: 8,
+    actualTop: 100,
+    height: 40,
+    tagName: 'details',
+  })
+  detailsElement.open = false
+  const childElement = createPreviewElement({
+    container,
+    lineStart: 5,
+    lineEnd: 5,
+    actualTop: 0,
+    height: 0,
+  })
+  childElement.parentElement = detailsElement
+
+  const anchor = capturePreviewLineAnchor({
+    container,
+    element: childElement,
+    scrollTop: 110,
+  })
+
+  assert.deepEqual(anchor, {
+    type: 'preview-line',
+    lineStart: 3,
+    lineEnd: 8,
+    elementOffsetRatio: 0.25,
+  })
+})
+
+test('resolvePreviewLineElement 应忽略折叠 details 内部节点并命中 details 容器', () => {
+  const container = createPreviewContainer()
+  const detailsElement = createPreviewElement({
+    container,
+    lineStart: 3,
+    lineEnd: 8,
+    actualTop: 100,
+    height: 40,
+    tagName: 'details',
+  })
+  detailsElement.open = false
+  const childElement = createPreviewElement({
+    container,
+    lineStart: 5,
+    lineEnd: 5,
+    actualTop: 0,
+    height: 0,
+  })
+  childElement.parentElement = detailsElement
+
+  assert.equal(resolvePreviewLineElement([detailsElement, childElement], 5), detailsElement)
+})
+
+test('resolvePreviewLineAnchorScrollTop 应支持锚点行范围被 details 容器包含时的相对位置恢复', () => {
+  const container = createPreviewContainer()
+  const detailsElement = createPreviewElement({
+    container,
+    lineStart: 3,
+    lineEnd: 8,
+    actualTop: 100,
+    height: 60,
+    tagName: 'details',
+  })
+
+  const targetScrollTop = resolvePreviewLineAnchorScrollTop({
+    container,
+    element: detailsElement,
+    anchor: {
+      type: 'preview-line',
+      lineStart: 5,
+      lineEnd: 5,
+      elementOffsetRatio: 0,
+    },
+    fallbackScrollTop: 999,
+  })
+
+  assert.ok(Math.abs(targetScrollTop - 120) < 1e-6)
 })
 
 test('resolvePreviewLineAnchorScrollTop 找不到块时会回退 fallbackScrollTop', () => {

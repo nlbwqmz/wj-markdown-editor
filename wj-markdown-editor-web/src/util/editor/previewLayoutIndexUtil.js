@@ -1,3 +1,5 @@
+import { hasDetailsAncestor, isPreviewElementHiddenByClosedDetails } from './previewDetailsVisibilityUtil.js'
+
 const EMPTY_LINE_RESULT = Object.freeze({
   entry: null,
   found: false,
@@ -131,6 +133,11 @@ function findEntryByLineFromEntries(entries, lineNumber, maxLineNumber) {
 
     for (let index = 0; index < entries.length; index++) {
       const entry = entries[index]
+      // 折叠 details 的后代不在渲染树中：若把它们当成候选，会用全 0 矩形
+      // 覆盖真实的 details 容器锚点，导致切换模式后位置严重偏移。
+      if (isPreviewElementHiddenByClosedDetails(entry.element)) {
+        continue
+      }
       if (currentLineNumber < entry.lineStart || currentLineNumber > entry.lineEnd) {
         continue
       }
@@ -198,6 +205,11 @@ function findEntryAtScrollTopByScan(entries, rootElement, scrollTop) {
 
   for (let index = 0; index < entries.length; index++) {
     const entry = entries[index]
+    // 折叠 details 的后代没有布局盒，getBoundingClientRect 会返回全 0；
+    // 若参与比较，会把它们误判成“当前视口顶部”的节点。
+    if (isPreviewElementHiddenByClosedDetails(entry.element)) {
+      continue
+    }
     const top = getElementToTopDistance(rootElement, entry.element)
     if (!Number.isFinite(top)) {
       continue
@@ -430,28 +442,49 @@ function isEntryStillValid(rootElement, entry) {
 }
 
 function collectLegacyDomEntries(rootElement) {
-  return collectEntries(rootElement).filter(entry => entry.element?.isConnected !== false)
+  return collectEntries(rootElement).filter(entry => (
+    entry.element?.isConnected !== false
+    && isPreviewElementHiddenByClosedDetails(entry.element) !== true
+  ))
+}
+
+/**
+ * 过滤掉折叠 details 内部的不可见节点。
+ * 索引条目本身保持完整，可见性在每次查询时实时判断，
+ * 这样用户手动展开/折叠 details 后无需重建索引也能得到正确结果。
+ *
+ * @param {Array<object>} entries
+ * @returns {Array<object>} 返回可参与查询的条目列表。
+ */
+function filterVisibleEntries(entries) {
+  return entries.filter(entry => isPreviewElementHiddenByClosedDetails(entry.element) !== true)
 }
 
 export function createPreviewLayoutIndex() {
   let rootElement = null
   let entries = []
+  // 文档中存在 details 时，折叠状态会让部分条目失去布局盒；
+  // 此时查询前统一过滤，避免二分查找建立在错误的 top 单调性上。
+  let hasDetailsEntries = false
 
   return {
     rebuild(nextRootElement) {
       rootElement = nextRootElement ?? null
       entries = collectEntries(rootElement)
+      hasDetailsEntries = entries.some(entry => hasDetailsAncestor(entry.element))
       return entries.length
     },
     clear() {
       rootElement = null
       entries = []
+      hasDetailsEntries = false
     },
     hasEntries() {
       return entries.length > 0
     },
     findByLine(lineNumber, maxLineNumber) {
-      return findEntryByLineFromEntries(entries, lineNumber, maxLineNumber)
+      const candidateEntries = hasDetailsEntries ? filterVisibleEntries(entries) : entries
+      return findEntryByLineFromEntries(candidateEntries, lineNumber, maxLineNumber)
     },
     findAtScrollTop(scrollTop, options = {}) {
       const activeRootElement = options.rootElement ?? rootElement
@@ -460,10 +493,15 @@ export function createPreviewLayoutIndex() {
         return EMPTY_SCROLL_RESULT
       }
 
+      const candidateEntries = hasDetailsEntries ? filterVisibleEntries(entries) : entries
+      if (candidateEntries.length === 0) {
+        return EMPTY_SCROLL_RESULT
+      }
+
       // hint 存在时保持既有语义：先按 hint 收敛，必要时回退完整扫描
       if (normalizeHintIndex(options.hint) !== null) {
         return findEntryAtScrollTopFromEntries(
-          entries,
+          candidateEntries,
           activeRootElement,
           normalizedScrollTop,
           options.hint,
@@ -472,13 +510,13 @@ export function createPreviewLayoutIndex() {
 
       // 无 hint 时优先二分（O(log n) 实时读取，无需缓存与失效处理）；
       // 检测到乱序或读取失败时回退到全量扫描。
-      const binaryResult = findEntryAtScrollTopByBinarySearch(entries, activeRootElement, normalizedScrollTop)
+      const binaryResult = findEntryAtScrollTopByBinarySearch(candidateEntries, activeRootElement, normalizedScrollTop)
       if (binaryResult) {
         return binaryResult
       }
 
       return findEntryAtScrollTopFromEntries(
-        entries,
+        candidateEntries,
         activeRootElement,
         normalizedScrollTop,
       )

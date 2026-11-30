@@ -38,9 +38,13 @@ function createElement({
   actualTop,
   height,
   isConnected = true,
+  open,
+  parentElement = null,
 }) {
   return {
     tagName: tagName.toUpperCase(),
+    open,
+    parentElement,
     dataset: {
       lineStart: String(lineStart),
       lineEnd: String(lineEnd),
@@ -1322,5 +1326,67 @@ test('预览区连续长距离滚动时，编辑区跟随不应被自身 smooth 
     }
   } finally {
     scheduler.restore()
+  }
+})
+
+test('布局切换命中折叠 details 内部的源码行时，应先展开并定位到精确子块', () => {
+  previewElement.scrollTop = 0
+  previewElement.scrollToCalls.length = 0
+
+  const editorView = createEditorView(new Map([
+    [1, 20],
+    [2, 20],
+    [3, 20],
+    [4, 20],
+    [5, 20],
+    [6, 20],
+  ]))
+  editorView.scrollDOM.scrollTop = 90
+
+  const detailsElement = createElement({
+    tagName: 'details',
+    lineStart: 3,
+    lineEnd: 6,
+    actualTop: 100,
+    height: 30,
+  })
+  detailsElement.open = false
+
+  const hiddenChildElement = createElement({
+    tagName: 'p',
+    lineStart: 5,
+    lineEnd: 5,
+    actualTop: 0,
+    height: 0,
+  })
+  hiddenChildElement.parentElement = detailsElement
+  hiddenChildElement.getBoundingClientRect = () => ({
+    top: detailsElement.open === true ? 110 : 0,
+    height: detailsElement.open === true ? 40 : 0,
+  })
+
+  setPreviewElements([detailsElement, hiddenChildElement])
+  const previewLayoutIndex = createPreviewLayoutIndex()
+  previewLayoutIndex.rebuild(previewElement)
+
+  const { syncEditorToPreview, clearScrollTimer } = usePreviewSync({
+    editorViewRef: { value: editorView },
+    previewRef: { value: previewElement },
+    scrolling: { value: { editor: false, preview: false } },
+    editorScrollTop: { value: 0 },
+    previewLayoutIndex,
+  })
+
+  try {
+    syncEditorToPreview(true)
+
+    assert.equal(detailsElement.open, true, '布局切换命中折叠 details 时必须先展开，才能恢复真实阅读位置')
+    assert.deepEqual(
+      previewElement.scrollToCalls,
+      [130],
+      '目标应落在 details 展开后的精确子块位置，而不是被隐藏子节点的全 0 矩形拉回顶部',
+    )
+  } finally {
+    clearScrollTimer()
   }
 })

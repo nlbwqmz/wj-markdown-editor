@@ -1,6 +1,23 @@
 const ELEMENT_NODE = 1
 
 /**
+ * 判断属性同步时是否应保留旧节点上的属性。
+ * details 的 open 状态来自用户交互，不在 Markdown 重新渲染结果里；
+ * 若按普通属性 diff 删除，会导致预览刷新后手动展开的折叠块被强制收起。
+ *
+ * @param {{ nodeType?: number, nodeName?: string } | null | undefined} oldNode
+ * @param {string} attributeName
+ * @returns {boolean} 返回是否保留该属性。
+ */
+export function shouldPreserveElementAttribute(oldNode, attributeName) {
+  if (oldNode?.nodeType !== ELEMENT_NODE) {
+    return false
+  }
+
+  return String(oldNode.nodeName || '').toUpperCase() === 'DETAILS' && attributeName === 'open'
+}
+
+/**
  * 判断当前元素是否需要在同步属性前直接整节点替换。
  * 某些原生表单元素在属性更新顺序不稳定时，会触发浏览器的内建解析告警，
  * 例如 input 从 text 切到 number 时，会立刻尝试用旧 value 重新解析。

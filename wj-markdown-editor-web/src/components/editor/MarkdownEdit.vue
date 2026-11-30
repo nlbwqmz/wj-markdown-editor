@@ -41,6 +41,7 @@ import {
 } from '@/util/editor/contentUpdateMetaUtil.js'
 import { createFlushableDebounce } from '@/util/editor/flushableDebounceUtil.js'
 import keymapUtil from '@/util/editor/keymap/keymapUtil.js'
+import { isDetailsElement, resolvePreviewAnchorElement } from '@/util/editor/previewDetailsVisibilityUtil.js'
 import {
   captureEditorLineAnchor,
   capturePreviewLineAnchor,
@@ -390,7 +391,22 @@ function getPreviewAnchorElements() {
     return []
   }
 
-  return Array.from(previewRef.value.querySelectorAll('[data-line-start]'))
+  const elements = Array.from(previewRef.value.querySelectorAll('[data-line-start]'))
+  const resolvedElements = []
+  const seenElements = new Set()
+
+  for (const element of elements) {
+    // 折叠 details 内部元素不可见，锚点计算统一改用可见的 details 容器；
+    // 同一容器可能承接多个隐藏子节点，这里按元素去重，保持 DOM 顺序。
+    const resolvedElement = resolvePreviewAnchorElement(element)
+    if (!resolvedElement || seenElements.has(resolvedElement)) {
+      continue
+    }
+    seenElements.add(resolvedElement)
+    resolvedElements.push(resolvedElement)
+  }
+
+  return resolvedElements
 }
 
 /**
@@ -473,7 +489,14 @@ function findPreviewElementByAnchor(container, anchor) {
     return b.depth - a.depth
   })
 
-  return waiting[0]?.element ?? null
+  if (waiting.length > 0) {
+    return waiting[0].element
+  }
+
+  // 锚点可能采集于 details 展开状态：折叠后内部块的精确行范围已不可见，
+  // 回退到包含该行号的可见 details 容器，由恢复入口按相对行位置换算。
+  const fallbackElement = findPreviewElementByLineNumber(container, lineStart)
+  return isDetailsElement(fallbackElement) ? fallbackElement : null
 }
 
 /**
@@ -1892,7 +1915,7 @@ defineExpose({
           v-else-if="item.type === 'preview'"
           :ref="setPreviewElement"
           data-layout-item="preview"
-          class="allow-search wj-scrollbar markdown-edit-layout__preview h-full overflow-y-auto p-2"
+          class="wj-scrollbar allow-search markdown-edit-layout__preview h-full overflow-y-auto p-2"
           :style="previewContainerStyle"
           @scroll="syncPreviewToEditor"
           @click="onPreviewAreaClick"

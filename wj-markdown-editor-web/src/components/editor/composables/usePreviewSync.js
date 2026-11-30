@@ -1,5 +1,6 @@
 import { EditorView } from '@codemirror/view'
 import { message } from 'ant-design-vue'
+import { isDetailsElement } from '../../../util/editor/previewDetailsVisibilityUtil.js'
 import {
   findPreviewElementAtScrollTop,
   findPreviewElementByLine,
@@ -376,7 +377,32 @@ export function usePreviewSync({
     const scrollTop = view.scrollDOM.scrollTop
     const topBlock = view.lineBlockAtHeight(scrollTop)
     const lineNumber = view.state.doc.lineAt(topBlock.from).number
-    const previewElement = findPreviewElement(view.state.doc.lines, lineNumber, true)
+    let previewElement = findPreviewElement(view.state.doc.lines, lineNumber, true)
+
+    /**
+     * 布局切换（refresh === true）时，若阅读行落在折叠 details 内，
+     * 先把对应 details 展开，再重新查找内部精确块。
+     * 这样源码模式的长内容与预览模式的折叠内容之间才能保持真实阅读位置，
+     * 而不是只能退化到 details 顶部。
+     */
+    if (refresh === true && previewElement.element) {
+      let expandCount = 0
+      while (
+        isDetailsElement(previewElement.element)
+        && previewElement.element.open !== true
+        && previewElement.element.dataset?.lineStart !== undefined
+        && lineNumber > Number(previewElement.element.dataset.lineStart)
+        && expandCount < 5
+      ) {
+        previewElement.element.open = true
+        expandCount++
+        const refinedPreviewElement = findPreviewElement(view.state.doc.lines, lineNumber, true)
+        if (!refinedPreviewElement.element || refinedPreviewElement.element === previewElement.element) {
+          break
+        }
+        previewElement = refinedPreviewElement
+      }
+    }
 
     if (previewElement.element) {
       let targetScrollTop = 0

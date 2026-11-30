@@ -58,9 +58,13 @@ function createPreviewElement({
   children = [],
   isConnected = true,
   accessLog,
+  tagName = 'div',
+  open,
 } = {}) {
   return {
     id,
+    tagName,
+    open,
     dataset: {
       lineStart: String(lineStart),
       lineEnd: String(lineEnd),
@@ -550,4 +554,73 @@ test('clear 应清空索引并让 hasEntries 返回 false', () => {
     index: -1,
     matchedLineNumber: null,
   })
+})
+
+test('折叠 details 内部节点不参与行号命中，应由 details 容器承接', () => {
+  const hiddenChild = createPreviewElement({
+    id: 'hidden-child',
+    lineStart: 3,
+    lineEnd: 3,
+    top: 0,
+    height: 0,
+  })
+  const detailsElement = createPreviewElement({
+    id: 'details',
+    tagName: 'details',
+    open: false,
+    lineStart: 1,
+    lineEnd: 5,
+    top: 40,
+    height: 20,
+    children: [hiddenChild],
+  })
+  const rootElement = createRootElement({ children: [detailsElement] })
+  const index = createPreviewLayoutIndex()
+  index.rebuild(rootElement)
+
+  const byLineResult = index.findByLine(3, 10)
+  assert.equal(byLineResult.entry?.element, detailsElement)
+  assert.equal(byLineResult.found, true)
+
+  const atScrollTopResult = findPreviewElementAtScrollTop({
+    rootElement,
+    previewLayoutIndex: index,
+    scrollTop: 50,
+  })
+  assert.equal(atScrollTopResult.entry?.element, detailsElement)
+})
+
+test('用户展开 details 后无需重建索引，内部节点应立即恢复为高精度锚点', () => {
+  const childElement = createPreviewElement({
+    id: 'child',
+    lineStart: 3,
+    lineEnd: 3,
+    top: 60,
+    height: 20,
+  })
+  const detailsElement = createPreviewElement({
+    id: 'details',
+    tagName: 'details',
+    open: false,
+    lineStart: 1,
+    lineEnd: 5,
+    top: 40,
+    height: 20,
+    children: [childElement],
+  })
+  const rootElement = createRootElement({ children: [detailsElement] })
+  const index = createPreviewLayoutIndex()
+  index.rebuild(rootElement)
+
+  detailsElement.open = true
+
+  const byLineResult = index.findByLine(3, 10)
+  assert.equal(byLineResult.entry?.element, childElement)
+
+  const atScrollTopResult = findPreviewElementAtScrollTop({
+    rootElement,
+    previewLayoutIndex: index,
+    scrollTop: 70,
+  })
+  assert.equal(atScrollTopResult.entry?.element, childElement)
 })

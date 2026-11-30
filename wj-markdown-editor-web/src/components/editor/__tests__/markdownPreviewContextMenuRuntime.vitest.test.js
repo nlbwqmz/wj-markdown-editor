@@ -85,6 +85,9 @@ vi.mock('ant-design-vue', () => ({
 }))
 
 vi.mock('@/components/editor/markdownPreviewDomPatchUtil.js', () => ({
+  shouldPreserveElementAttribute() {
+    return false
+  },
   shouldReplaceElementBeforeAttributeSync() {
     return false
   },

@@ -1,3 +1,5 @@
+import { isPreviewElementHiddenByClosedDetails, resolvePreviewAnchorElement } from './previewDetailsVisibilityUtil.js'
+
 /**
  * 将任意输入规范化为可安全使用的回退滚动值。
  * 当调用方未提供合法数字时，统一回退到 0，避免继续传播 NaN。
@@ -129,13 +131,20 @@ export function capturePreviewLineAnchor({ container, element, scrollTop }) {
     return null
   }
 
-  const lineRange = getPreviewElementLineRange(element)
+  // 折叠 details 内部元素没有可测量的布局盒，统一回退到 details 容器；
+  // 没有行号映射的 details 无法生成有效锚点，直接放弃本次采集。
+  const anchorElement = resolvePreviewAnchorElement(element)
+  if (!anchorElement) {
+    return null
+  }
+
+  const lineRange = getPreviewElementLineRange(anchorElement)
   if (!lineRange) {
     return null
   }
 
-  const elementTop = getElementToContainerTopDistance(container, element)
-  const elementHeight = element.getBoundingClientRect?.().height
+  const elementTop = getElementToContainerTopDistance(container, anchorElement)
+  const elementHeight = anchorElement.getBoundingClientRect?.().height
   if (!Number.isFinite(elementTop) || !Number.isFinite(elementHeight)) {
     return null
   }
@@ -164,7 +173,13 @@ export function resolvePreviewLineAnchorScrollTop({ container, element, anchor, 
   }
 
   const lineRange = getPreviewElementLineRange(element)
-  if (!lineRange || lineRange.lineStart !== anchor.lineStart || lineRange.lineEnd !== anchor.lineEnd) {
+  if (!lineRange) {
+    return safeFallbackScrollTop
+  }
+
+  const isExactRange = lineRange.lineStart === anchor.lineStart && lineRange.lineEnd === anchor.lineEnd
+  const containsAnchorRange = lineRange.lineStart <= anchor.lineStart && anchor.lineEnd <= lineRange.lineEnd
+  if (!isExactRange && !containsAnchorRange) {
     return safeFallbackScrollTop
   }
 
@@ -174,7 +189,18 @@ export function resolvePreviewLineAnchorScrollTop({ container, element, anchor, 
     return safeFallbackScrollTop
   }
 
-  return elementTop + (elementHeight * clampRatio(anchor.elementOffsetRatio))
+  // 锚点可能记录于 details 展开状态；折叠后目标元素退化为 details 容器，
+  // 此时按锚点起始行在容器行范围内的相对位置换算，避免整段回退到 fallback。
+  const elementOffsetRatio = isExactRange
+    ? clampRatio(anchor.elementOffsetRatio)
+    : resolvePreviewLineNumberOffsetRatio({
+        lineNumber: anchor.lineStart,
+        lineOffsetRatio: anchor.elementOffsetRatio,
+        lineStart: lineRange.lineStart,
+        lineEnd: lineRange.lineEnd,
+      })
+
+  return elementTop + (elementHeight * elementOffsetRatio)
 }
 
 /**
@@ -218,6 +244,11 @@ export function resolvePreviewLineElement(elements, lineNumber) {
   const nextCandidateList = []
 
   for (const element of elements) {
+    // 折叠 details 内部元素不参与行号匹配，统一由可见的 details 容器承接。
+    if (isPreviewElementHiddenByClosedDetails(element)) {
+      continue
+    }
+
     const lineRange = getPreviewElementLineRange(element)
     if (!lineRange) {
       continue

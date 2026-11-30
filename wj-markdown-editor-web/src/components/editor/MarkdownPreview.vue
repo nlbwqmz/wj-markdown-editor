@@ -3,7 +3,10 @@ import { message } from 'ant-design-vue'
 import { computed, nextTick, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { onBeforeRouteLeave } from 'vue-router'
-import { shouldReplaceElementBeforeAttributeSync } from '@/components/editor/markdownPreviewDomPatchUtil.js'
+import {
+  shouldPreserveElementAttribute,
+  shouldReplaceElementBeforeAttributeSync,
+} from '@/components/editor/markdownPreviewDomPatchUtil.js'
 import { useCommonStore } from '@/stores/counter.js'
 import { syncCodeBlockActionVariables } from '@/util/codeBlockActionStyleUtil.js'
 import { loadCodeTheme } from '@/util/codeThemeUtil.js'
@@ -719,7 +722,7 @@ function updateDOM(oldNode, newNode) {
 
   // 删除旧属性
   for (const { name } of oldAttributes) {
-    if (!(name in newAttrMap)) {
+    if (!(name in newAttrMap) && shouldPreserveElementAttribute(oldNode, name) !== true) {
       oldNode.removeAttribute(name)
     }
   }

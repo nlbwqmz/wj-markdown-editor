@@ -19,6 +19,15 @@ function requireShouldReplaceElementBeforeAttributeSync() {
   return shouldReplaceElementBeforeAttributeSync
 }
 
+function requireShouldPreserveElementAttribute() {
+  assert.ok(markdownPreviewDomPatchUtilModule, '缺少 markdown preview dom patch util 模块')
+
+  const { shouldPreserveElementAttribute } = markdownPreviewDomPatchUtilModule
+  assert.equal(typeof shouldPreserveElementAttribute, 'function')
+
+  return shouldPreserveElementAttribute
+}
+
 function createElementStub(nodeName, attributes = {}) {
   return {
     nodeType: 1,
@@ -67,4 +76,19 @@ test('非 input 元素即使属性变化，也不会触发表单节点替换分�
   })
 
   assert.equal(shouldReplaceElementBeforeAttributeSync(oldNode, newNode), false)
+})
+
+test('details 的 open 属性在属性同步时必须保留用户展开状态', () => {
+  const shouldPreserveElementAttribute = requireShouldPreserveElementAttribute()
+  const oldNode = createElementStub('DETAILS')
+
+  assert.equal(shouldPreserveElementAttribute(oldNode, 'open'), true)
+})
+
+test('非 details 元素或非 open 属性不应触发保留逻辑', () => {
+  const shouldPreserveElementAttribute = requireShouldPreserveElementAttribute()
+
+  assert.equal(shouldPreserveElementAttribute(createElementStub('DIV'), 'open'), false)
+  assert.equal(shouldPreserveElementAttribute(createElementStub('DETAILS'), 'class'), false)
+  assert.equal(shouldPreserveElementAttribute(null, 'open'), false)
 })

@@ -7,6 +7,16 @@ function upperCaseFirst(str) {
   return str.charAt(0).toUpperCase() + str.slice(1).toLowerCase()
 }
 
+function renderLineNumberAttrs(token) {
+  const lineStart = token?.attrGet?.('data-line-start')
+  if (!lineStart) {
+    return ''
+  }
+
+  const lineEnd = token.attrGet('data-line-end') || lineStart
+  return ` data-line-start="${lineStart}" data-line-end="${lineEnd}"`
+}
+
 function helper(md, type, marker) {
   // 忽略大小写
   const reg = new RegExp(`^${type}\\s+(\\S*)$`, 'i')
@@ -22,7 +32,7 @@ function helper(md, type, marker) {
         if (tokens[idx].nesting === 1) {
           const title = regNotTitle.test(tokens[idx].info.trim()) ? upperCaseFirst(type) : md.utils.escapeHtml(tokens[idx].info.trim().match(reg)[1])
           return `
-          <details class="wj-preview-details"><summary>${title}</summary>\n
+          <details class="wj-preview-details"${renderLineNumberAttrs(tokens[idx])}><summary>${title}</summary>\n
             <div class="wj-preview-details-content">\n`
         } else {
           return '</div></details>\n'
