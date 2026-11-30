@@ -9,7 +9,7 @@ const SECTION_GENERAL = { key: 'editor.section.general', rank: 1 }
 const SECTION_CONTAINER = { key: 'editor.container', rank: 2 }
 const SECTION_ALERT = { key: 'editor.alert', rank: 3 }
 
-const containerTypes = ['Info', 'Tip', 'Important', 'Warning', 'Danger', 'Detail']
+const containerTypes = ['Info', 'Tip', 'Important', 'Warning', 'Danger', 'Details']
 const alertTypes = ['Note', 'Tip', 'Important', 'Warning', 'Caution']
 
 // 容器补充别名：中文语义名与常见写法
@@ -19,7 +19,7 @@ const containerExtraAlias = {
   Important: ['重要'],
   Warning: ['警告', '警示'],
   Danger: ['危险', '错误', 'error'],
-  Detail: ['详情', '折叠', '收起', 'details'],
+  Details: ['详情', '折叠', '收起', 'details'],
 }
 
 // GitHub Alert 补充别名：与容器重名的语义名保留，靠 section 与 label 区分

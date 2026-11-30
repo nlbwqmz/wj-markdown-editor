@@ -14,7 +14,7 @@ function checkLineStart(context) {
   return word.text === lineText
 }
 
-const listLanguages = ['Info', 'Tip', 'Important', 'Warning', 'Danger', 'Detail']
+const listLanguages = ['Info', 'Tip', 'Important', 'Warning', 'Danger', 'Details']
 function containerCompletion(context, t = key => key) {
   if (checkLineStart(context) === false) {
     return []

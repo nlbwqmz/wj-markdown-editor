@@ -262,11 +262,17 @@ test('输入 "/警告" 应同时命中容器与提示的 Warning', () => {
   assert.ok(suggestions.every(item => item.label.endsWith('Warning')))
 })
 
-test('输入 "/折叠" 应命中容器 Detail 的中文语义别名', () => {
+test('输入 "/折叠" 应命中容器 Details 的中文语义别名', () => {
   const suggestions = getSuggestions('/折叠')
 
   assert.equal(suggestions.length, 1)
-  assert.equal(suggestions[0].label, '容器 Detail')
+  assert.equal(suggestions[0].label, '容器 Details')
+})
+
+test('选择容器 Details 补全项应插入 "::: Details\\n\\n:::"', () => {
+  const spec = applyCompletion('/折叠', item => item.label === '容器 Details')
+
+  assert.equal(spec.changes.insert, '::: Details\n\n:::')
 })
 
 test('输入 "/error" 应命中容器 Danger 的英文语义别名', () => {

@@ -553,7 +553,7 @@ function onMenuClick({ key }, tab) {
     <div
       ref="scrollerRef"
       data-testid="document-tab-scroller"
-      class="document-tab-bar__scroller min-w-0 flex flex-1 items-center overflow-x-auto overflow-y-hidden px-2 py-1"
+      class="document-tab-bar__scroller min-w-0 flex flex-1 items-center overflow-x-auto overflow-y-hidden p-1"
     >
       <template v-for="(tab, index) in tabs" :key="tab.sessionId">
         <!-- 独立分隔元素：真实 DOM 节点，数量恒为「标签数 − 1」 -->
