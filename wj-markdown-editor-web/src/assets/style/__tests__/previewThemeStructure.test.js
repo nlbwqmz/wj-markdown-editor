@@ -1197,6 +1197,16 @@ test('预览主题基础骨架必须消费 kbd、details 与主题根背景变�
   assertPreviewThemeBaseConsumesExtendedSurfaceVariables(previewThemeBaseSource)
 })
 
+test('details 内容区最后一个元素不得保留底部 margin', () => {
+  const previewThemeBaseSource = readSource('../preview-theme/preview-theme-base.scss')
+
+  assert.doesNotMatch(previewThemeBaseSource, /:where\(details > :last-child\)/u)
+  assert.match(
+    previewThemeBaseSource,
+    /:where\(details > \.wj-preview-details-content > :last-child\)\s*\{[\s\S]*?margin-bottom:\s*var\(--wj-preview-details-last-child-margin-bottom\);/u,
+  )
+})
+
 test('基础骨架扩展语义断言不应绑定主题根背景属性写法与 details 选择器顺序', () => {
   const equivalentBaseSource = `.wj-preview-theme {
   background:

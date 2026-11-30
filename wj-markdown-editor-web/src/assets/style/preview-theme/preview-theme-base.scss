@@ -285,7 +285,7 @@
     margin-bottom: var(--wj-preview-details-open-summary-margin-bottom);
   }
 
-  & :where(details > :last-child) {
+  & :where(details > .wj-preview-details-content > :last-child) {
     margin-bottom: var(--wj-preview-details-last-child-margin-bottom);
   }
 
